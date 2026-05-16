@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Processing Complete - AI Video Dubbing</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+        }
+        .success-message {
+            background: #e8f5e8;
+            color: #2e7d2e;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 30px;
+            border-left: 4px solid #4caf50;
+            text-align: center;
+        }
+        .video-container {
+            margin: 30px 0;
+            text-align: center;
+        }
+        video {
+            width: 100%;
+            max-width: 800px;
+            height: auto;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+        .download-section {
+            text-align: center;
+            margin: 30px 0;
+        }
+        .download-btn {
+            display: inline-block;
+            background: linear-gradient(135deg, #4caf50 0%, #45a049 100%);
+            color: white;
+            padding: 15px 30px;
+            text-decoration: none;
+            border-radius: 8px;
+            font-size: 18px;
+            font-weight: bold;
+            transition: transform 0.2s;
+            margin: 10px;
+        }
+        .download-btn:hover {
+            transform: translateY(-2px);
+        }
+        .back-btn {
+            display: inline-block;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px 30px;
+            text-decoration: none;
+            border-radius: 8px;
+            font-size: 18px;
+            font-weight: bold;
+            transition: transform 0.2s;
+            margin: 10px;
+        }
+        .back-btn:hover {
+            transform: translateY(-2px);
+        }
+        .info-box {
+            background: #f0f8ff;
+            border: 1px solid #b3d9ff;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        .info-box h3 {
+            margin-top: 0;
+            color: #1976d2;
+        }
+        .features-applied {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        .feature-applied {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .feature-applied .icon {
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+        .processing-steps {
+            background: #fff8e1;
+            border: 1px solid #ffb74d;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        .processing-steps h3 {
+            margin-top: 0;
+            color: #f57c00;
+        }
+        .processing-steps ul {
+            margin: 0;
+            padding-left: 20px;
+        }
+        .processing-steps li {
+            margin: 8px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>✅ Processing Complete!</h1>
+        
+        <div class="success-message">
+            <h2>🎉 Your video has been successfully processed!</h2>
+            <p>The video now includes translated subtitles and AI-generated voiceover.</p>
+        </div>
+
+        <div class="info-box">
+            <h3>🔧 Applied Processing</h3>
+            <div class="features-applied">
+                <div class="feature-applied">
+                    <div class="icon">🎤</div>
+                    <strong>Transcribed</strong><br>
+                    <small>Speech converted to text</small>
+                </div>
+                <div class="feature-applied">
+                    <div class="icon">🌍</div>
+                    <strong>Translated</strong><br>
+                    <small>Content localized</small>
+                </div>
+                <div class="feature-applied">
+                    <div class="icon">📝</div>
+                    <strong>Subtitled</strong><br>
+                    <small>Burned-in subtitles</small>
+                </div>
+                <div class="feature-applied">
+                    <div class="icon">🔊</div>
+                    <strong>Dubbed</strong><br>
+                    <small>AI voiceover generated</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="video-container">
+            <h3>Preview Your Processed Video</h3>
+            <video controls preload="metadata">
+                <source src="{{ video_url }}" type="video/mp4">
+                Your browser does not support the video tag.
+            </video>
+        </div>
+
+        <div class="download-section">
+            <a href="/download/{{ filename }}" class="download-btn">
+                📥 Download Processed Video
+            </a>
+            <a href="/" class="back-btn">
+                🔄 Process Another Video
+            </a>
+        </div>
+
+        <div class="processing-steps">
+            <h3>📋 What was done to your video:</h3>
+            <ul>
+                <li><strong>Audio Extraction:</strong> Separated audio track for analysis</li>
+                <li><strong>AI Transcription:</strong> Used AssemblyAI for accurate speech-to-text</li>
+                <li><strong>Speaker Detection:</strong> Identified different speakers in the content</li>
+                <li><strong>Translation:</strong> Converted text to your selected language</li>
+                <li><strong>Subtitle Generation:</strong> Created properly timed SRT subtitles</li>
+                <li><strong>Subtitle Burning:</strong> Embedded subtitles directly into video</li>
+                <li><strong>AI Voice Synthesis:</strong> Generated natural-sounding voiceover using Coqui XTTS v2 with Azure fallback</li>
+                <li><strong>Audio Replacement:</strong> Replaced original audio with dubbed version</li>
+                <li><strong>Final Encoding:</strong> Optimized output for web playback</li>
+            </ul>
+        </div>
+
+        <div class="info-box">
+            <h3>💡 Tips for best results:</h3>
+            <ul>
+                <li>Use videos with clear audio and minimal background noise</li>
+                <li>Shorter videos (under 10 minutes) process faster</li>
+                <li>YouTube videos in 720p or 1080p provide better quality</li>
+                <li>Some languages may have better TTS quality than others</li>
+                <li>For longer videos, consider processing in smaller segments</li>
+            </ul>
+        </div>
+    </div>
+</body>
+</html>

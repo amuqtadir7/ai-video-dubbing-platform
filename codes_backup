@@ -1,0 +1,416 @@
+import os
+import subprocess
+from flask import Flask, request, render_template, send_from_directory
+import assemblyai as aai
+from datetime import timedelta
+from deep_translator import GoogleTranslator
+
+app = Flask(__name__)
+app.config['UPLOAD_FOLDER'] = 'uploads'
+app.config['OUTPUT_FOLDER'] = 'static/processed'
+
+aai.settings.api_key = "a00b1c97b4d14896ab21f61deb6d25bd"
+
+def extract_audio(video_path, audio_output="extracted_audio.mp3"):
+    command = ["ffmpeg", "-i", video_path, "-q:a", "0", "-map", "a", audio_output, "-y"]
+    subprocess.run(command, check=True)
+    return audio_output
+
+def translate_text(text, target_lang='hi'):
+    if target_lang == 'en':
+        return text  
+    try:
+        return GoogleTranslator(source='auto', target=target_lang).translate(text)
+    except Exception as e:
+        print(f"Translation failed: {e}")
+        return text
+
+def generate_translated_subtitles(audio_path, output_srt="subtitles.srt", words_per_line=6, language='hi'):
+    config = aai.TranscriptionConfig(speaker_labels=True, speakers_expected=2)
+    transcriber = aai.Transcriber()
+    transcript = transcriber.transcribe(audio_path, config)
+
+    if transcript.error:
+        raise RuntimeError(f"Transcription failed: {transcript.error}")
+
+    srt_content = []
+    subtitle_index = 1
+
+    for utterance in transcript.utterances:
+        speaker = utterance.speaker
+        words = utterance.words
+
+        for i in range(0, len(words), words_per_line):
+            chunk = words[i:i + words_per_line]
+            start = chunk[0].start
+            end = chunk[-1].end
+            original_text = " ".join(word.text for word in chunk)
+            
+            
+            translated_text = translate_text(original_text, language)
+            speaker_label = f"Speaker {speaker}"
+
+            srt_content.append(
+                f"{subtitle_index}\n"
+                f"{format_time(start)} --> {format_time(end)}\n"
+                f"[{speaker_label}] {translated_text}\n"
+            )
+            subtitle_index += 1
+
+    with open(output_srt, "w", encoding="utf-8") as f:
+        f.write("\n".join(srt_content))
+
+    return output_srt
+
+def embed_subtitles(video_path, srt_path, output_video):
+    command = [
+        "ffmpeg", "-i", video_path,
+        "-vf", f"subtitles={srt_path}:force_style='Fontsize=24'",
+        "-c:a", "copy", output_video, "-y"
+    ]
+    subprocess.run(command, check=True)
+    return output_video
+
+def format_time(ms):
+    td = timedelta(milliseconds=ms)
+    hours, remainder = divmod(td.seconds, 3600)
+    minutes, seconds = divmod(remainder, 60)
+    return f"{hours:02}:{minutes:02}:{seconds:02},{td.microseconds//1000:03}"
+
+@app.route("/", methods=["GET", "POST"])
+def index():
+    if request.method == "POST":
+        file = request.files["video"]
+        language = request.form.get("language", "hi")
+
+        if file:
+            filename = file.filename
+            upload_path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+            video_filename = f"translated_{filename.rsplit('.', 1)[0]}.mp4"
+            output_path = os.path.join(app.config['OUTPUT_FOLDER'], video_filename)
+            file.save(upload_path)
+
+            try:
+                audio_path = extract_audio(upload_path)
+                srt_path = generate_translated_subtitles(audio_path, language=language)
+                embed_subtitles(upload_path, srt_path, output_path)
+                os.remove(audio_path)
+                return render_template("result.html", video_url=output_path, filename=video_filename)
+            except Exception as e:
+                return f"<h2>Error: {e}</h2>"
+
+    return render_template("index.html")
+
+@app.route("/download/<filename>")
+def download(filename):
+    return send_from_directory(app.config["OUTPUT_FOLDER"], filename, as_attachment=True)
+
+if __name__ == "__main__":
+    os.makedirs("uploads", exist_ok=True)
+    os.makedirs("static/processed", exist_ok=True)
+    app.run(debug=True)
+    
+    
+# ----------------
+# <!DOCTYPE html>
+# <html lang="en">
+# <head>
+#     <meta charset="UTF-8">
+#     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+#     <title>Video Subtitle Translator</title>
+#     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+#     <style>
+#         :root {
+#             --primary: #4361ee;
+#             --secondary: #3f37c9;
+#             --accent: #4895ef;
+#             --light: #f8f9fa;
+#             --dark: #212529;
+#             --success: #4cc9f0;
+#             --danger: #f72585;
+#             --border-radius: 8px;
+#             --box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+#         }
+        
+#         * {
+#             margin: 0;
+#             padding: 0;
+#             box-sizing: border-box;
+#         }
+        
+#         body {
+#             font-family: 'Poppins', sans-serif;
+#             background-color: #f5f7ff;
+#             color: var(--dark);
+#             line-height: 1.6;
+#             padding: 0;
+#             margin: 0;
+#         }
+        
+#         .container {
+#             max-width: 800px;
+#             margin: 2rem auto;
+#             padding: 2rem;
+#             background: white;
+#             border-radius: var(--border-radius);
+#             box-shadow: var(--box-shadow);
+#         }
+        
+#         h1 {
+#             color: var(--primary);
+#             text-align: center;
+#             margin-bottom: 2rem;
+#             font-weight: 600;
+#         }
+        
+#         .error {
+#             color: var(--danger);
+#             background-color: #ffebee;
+#             padding: 1rem;
+#             border-radius: var(--border-radius);
+#             margin-bottom: 1.5rem;
+#             text-align: center;
+#             font-weight: 500;
+#         }
+        
+#         .form-group {
+#             margin-bottom: 1.5rem;
+#         }
+        
+#         label {
+#             display: block;
+#             margin-bottom: 0.5rem;
+#             font-weight: 500;
+#             color: var(--secondary);
+#         }
+        
+#         input[type="file"] {
+#             width: 100%;
+#             padding: 0.5rem;
+#             border: 2px solid #e9ecef;
+#             border-radius: var(--border-radius);
+#             font-family: inherit;
+#             transition: border-color 0.3s;
+#         }
+        
+#         input[type="file"]:focus {
+#             outline: none;
+#             border-color: var(--accent);
+#         }
+        
+#         select {
+#             width: 100%;
+#             padding: 0.75rem;
+#             border: 2px solid #e9ecef;
+#             border-radius: var(--border-radius);
+#             font-family: inherit;
+#             background-color: white;
+#             transition: border-color 0.3s;
+#         }
+        
+#         select:focus {
+#             outline: none;
+#             border-color: var(--accent);
+#         }
+        
+#         button {
+#             display: block;
+#             width: 100%;
+#             padding: 1rem;
+#             background-color: var(--primary);
+#             color: white;
+#             border: none;
+#             border-radius: var(--border-radius);
+#             font-size: 1rem;
+#             font-weight: 500;
+#             cursor: pointer;
+#             transition: background-color 0.3s, transform 0.2s;
+#         }
+        
+#         button:hover {
+#             background-color: var(--secondary);
+#             transform: translateY(-2px);
+#         }
+        
+#         button:active {
+#             transform: translateY(0);
+#         }
+        
+#         .logo {
+#             text-align: center;
+#             margin-bottom: 1rem;
+#         }
+        
+#         .logo span {
+#             display: inline-block;
+#             background-color: var(--primary);
+#             color: white;
+#             padding: 0.5rem 1rem;
+#             border-radius: var(--border-radius);
+#             font-weight: 600;
+#         }
+        
+#         @media (max-width: 768px) {
+#             .container {
+#                 margin: 1rem;
+#                 padding: 1.5rem;
+#             }
+#         }
+#     </style>
+# </head>
+# <body>
+#     <div class="container">
+#         <div class="logo">
+#             <span>Subtitle Translator</span>
+#         </div>
+#         <h1>Indian Language Subtitle Generator</h1>
+        
+#         {% if error %}
+#             <div class="error">{{ error }}</div>
+#         {% endif %}
+        
+#         <form method="post" enctype="multipart/form-data">
+#             <div class="form-group">
+#                 <label for="video">Upload Video:</label>
+#                 <input type="file" name="video" accept="video/*" required>
+#             </div>
+            
+#             <div class="form-group">
+#                 <label for="language">Target Language:</label>
+#                 <select name="language">
+#                     <option value="hi">Hindi</option>
+#                     <option value="ta">Tamil</option>
+#                     <option value="te">Telugu</option>
+#                     <option value="bn">Bengali</option>
+#                     <option value="mr">Marathi</option>
+#                     <option value="en">English</option>
+#                 </select>
+#             </div>
+            
+#             <button type="submit">Generate Subtitles</button>
+#         </form>
+#     </div>
+# </body>
+# </html>
+
+# -----------------------------------
+
+# <!DOCTYPE html>
+# <html lang="en">
+# <head>
+#     <meta charset="UTF-8">
+#     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+#     <title>Your Subtitled Video</title>
+#     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+#     <style>
+#         :root {
+#             --primary: #4361ee;
+#             --secondary: #3f37c9;
+#             --accent: #4895ef;
+#             --light: #f8f9fa;
+#             --dark: #212529;
+#             --success: #4cc9f0;
+#             --danger: #f72585;
+#             --border-radius: 8px;
+#             --box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+#         }
+        
+#         * {
+#             margin: 0;
+#             padding: 0;
+#             box-sizing: border-box;
+#         }
+        
+#         body {
+#             font-family: 'Poppins', sans-serif;
+#             background-color: #f5f7ff;
+#             color: var(--dark);
+#             line-height: 1.6;
+#             padding: 0;
+#             margin: 0;
+#         }
+        
+#         .container {
+#             max-width: 800px;
+#             margin: 2rem auto;
+#             padding: 2rem;
+#             background: white;
+#             border-radius: var(--border-radius);
+#             box-shadow: var(--box-shadow);
+#             text-align: center;
+#         }
+        
+#         h1 {
+#             color: var(--primary);
+#             margin-bottom: 2rem;
+#             font-weight: 600;
+#         }
+        
+#         video {
+#             width: 100%;
+#             max-width: 640px;
+#             border-radius: var(--border-radius);
+#             box-shadow: var(--box-shadow);
+#             margin-bottom: 2rem;
+#         }
+        
+#         .download-btn {
+#             display: inline-block;
+#             padding: 1rem 2rem;
+#             background-color: var(--success);
+#             color: white;
+#             text-decoration: none;
+#             border-radius: var(--border-radius);
+#             font-weight: 500;
+#             transition: background-color 0.3s, transform 0.2s;
+#             box-shadow: var(--box-shadow);
+#         }
+        
+#         .download-btn:hover {
+#             background-color: #3aa8d8;
+#             transform: translateY(-2px);
+#         }
+        
+#         .download-btn:active {
+#             transform: translateY(0);
+#         }
+        
+#         .success-icon {
+#             font-size: 4rem;
+#             color: var(--success);
+#             margin-bottom: 1rem;
+#         }
+        
+#         .message {
+#             margin-bottom: 2rem;
+#             color: var(--secondary);
+#             font-weight: 500;
+#         }
+        
+#         @media (max-width: 768px) {
+#             .container {
+#                 margin: 1rem;
+#                 padding: 1.5rem;
+#             }
+#         }
+#     </style>
+# </head>
+# <body>
+#     <div class="container">
+#         <div class="success-icon">✓</div>
+#         <h1>Your Video is Ready!</h1>
+#         <p class="message">Enjoy your video with translated subtitles in your preferred language.</p>
+        
+#         <video controls>
+#             <source src="{{ video_url }}" type="video/mp4">
+#             Your browser doesn't support HTML5 video.
+#         </video>
+        
+#         <div>
+#             <a href="{{ url_for('download', filename=filename) }}" class="download-btn">
+#                 Download Video
+#             </a>
+#         </div>
+#     </div>
+# </body>
+# </html>
